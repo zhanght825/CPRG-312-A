@@ -20,6 +20,9 @@ async function ensureAuthenticated(req, res, next) {
             { algorithms: ['HS256'] }
         );
 
+        if (!req.session?.userId || decoded.id !== req.session.userId || decoded.sid !== req.sessionID) {
+            return res.status(401).json({ message: 'Session expired' });
+        }
         const user = await User.findById(decoded.id);
 
         if (!user) {

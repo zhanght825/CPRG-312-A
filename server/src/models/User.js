@@ -7,13 +7,10 @@ const userSchema = new mongoose.Schema({
         unique: true,
         trim: true
     },
-    email: {
-        type: String,
-        required: true,
-        unique: true,
-        lowercase: true,
-        trim: true
-    },
+    name: { type: String, trim: true, maxlength: 50 },
+    emailLookup: { type: String, required: true, unique: true },
+    emailEncrypted: { type: String, required: true },
+    bioEncrypted: { type: String, required: true },
     password: {
         type: String,
         default: null
@@ -37,7 +34,8 @@ lockedUntil: {
     default: null
 }
 }, {
-    timestamps: true
+    timestamps: true,
+    autoIndex: false
 });
 
 module.exports = mongoose.model('User', userSchema);

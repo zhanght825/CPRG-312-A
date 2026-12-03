@@ -25,6 +25,6 @@ export async function register(username, email, password) {
   return json('POST', '/auth/register', { username, email, password })
 }
 export async function logout() {
-  try { await api('/auth/logout', { method: 'POST' }) }
-  finally { session.user = null; session.ready = true; resetCsrfToken() }
+  await api('/auth/logout', { method: 'POST' })
+  session.user = null; session.ready = true; resetCsrfToken()
 }

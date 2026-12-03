@@ -27,7 +27,6 @@ router.post('/messages', async (req, res, next) => {
         const contact = await ContactMessage.create({
             owner: req.user._id,
             name: req.user.username,
-            email: req.user.email,
             subject: subject.trim(),
             message: message.trim()
         });

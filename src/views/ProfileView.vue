@@ -1,4 +1,5 @@
 <script setup>
+import { safeUrl } from '../lib/safeUrl'
 import { onMounted, reactive, ref } from 'vue'
 import { api, json } from '../lib/api'
 import { session } from '../lib/session'
@@ -25,7 +26,7 @@ onMounted(load)
       <div><p class="eyebrow">DEVELOPER PORTFOLIO</p><h1 class="page-title">Hi, I'm {{ form.name || session.user?.username }}.<br /><span>{{ form.title || 'I build for the web.' }}</span></h1>
         <p class="muted">{{ form.bio || 'Exploring thoughtful interfaces, reliable APIs, and secure web applications.' }}</p>
         <p v-if="form.location" class="muted">{{ form.location }}</p>
-        <div class="inline-actions"><a v-if="form.website" :href="form.website" target="_blank" rel="noopener noreferrer">Website ↗</a><a v-if="form.github" :href="form.github" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a v-if="form.linkedin" :href="form.linkedin" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div>
+        <div class="inline-actions"><a v-if="safeUrl(form.website)" :href="safeUrl(form.website)" target="_blank" rel="noopener noreferrer">Website ↗</a><a v-if="safeUrl(form.github)" :href="safeUrl(form.github)" target="_blank" rel="noopener noreferrer">GitHub ↗</a><a v-if="safeUrl(form.linkedin)" :href="safeUrl(form.linkedin)" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a></div>
       </div>
       <aside class="identity"><span class="avatar">{{ (form.name || 'HT').slice(0, 2).toUpperCase() }}</span><h2>Developer & Learner</h2><p>Turning new ideas into practical projects, one step at a time.</p></aside>
     </section>

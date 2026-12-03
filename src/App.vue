@@ -1,7 +1,9 @@
 <script setup>
+import { ref } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 import { session, logout } from './lib/session'
 const router = useRouter()
+const logoutError = ref('')
 const year = new Date().getFullYear()
 const navigation = [
   { label: 'About', path: '/profile' },
@@ -12,8 +14,8 @@ const navigation = [
   { label: 'Dashboard', path: '/dashboard' },
 ]
 async function signOut() {
-  try { await logout() } catch (err) { console.warn(err.message) }
-  await router.push('/login')
+  logoutError.value = ''
+  try { await logout(); await router.push('/login') } catch { logoutError.value = 'Logout failed. Please retry.' }
 }
 </script>
 <template>
@@ -38,6 +40,7 @@ async function signOut() {
         </nav>
       </div>
     </header>
+    <p v-if="logoutError" class="error" role="alert">{{ logoutError }}</p>
     <main id="main-content" class="main-content" tabindex="-1"><RouterView /></main>
     <footer class="site-footer"><div class="footer-inner">
       <div class="footer-brand"><span class="footer-mark" aria-hidden="true">ht.</span><p>Thoughtful code. Continuous learning.</p></div>

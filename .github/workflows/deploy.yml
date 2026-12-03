@@ -1,9 +1,8 @@
 name: Deploy Vue and Express to Vultr
 
 on:
-  push:
-    branches:
-      - master
+  schedule:
+    - cron: '0 8 * * 1'
 
   workflow_dispatch:
 
@@ -37,6 +36,14 @@ jobs:
       # 4. Build Vue
       - name: Build Vue
         run: npm run build
+
+      - name: Test backend
+        run: npm test --prefix server
+
+      - name: Audit dependencies
+        run: |
+          npm audit --audit-level=moderate
+          npm audit --prefix server --audit-level=moderate
 
       # 5. Configure SSH
       - name: Setup SSH

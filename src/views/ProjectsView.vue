@@ -1,4 +1,5 @@
 <script setup>
+import { safeUrl } from '../lib/safeUrl'
 import { onMounted, reactive, ref } from 'vue'
 import { api, json } from '../lib/api'
 const projects = ref([])
@@ -21,7 +22,7 @@ onMounted(load)
       <div class="field"><label><input v-model="form.featured" type="checkbox" style="width:auto" /> Featured project</label></div>
       <div class="inline-actions"><button class="btn" type="submit">{{ editingId ? 'Save project' : 'Add project' }}</button><button v-if="editingId" class="btn ghost" type="button" @click="clear">Cancel</button></div></form></section>
     <p v-if="error" class="error">{{ error }}</p>
-    <div class="cards"><article v-for="project in projects" :key="project._id" class="panel"><img v-if="project.image" class="image-card" :src="project.image" alt="Project cover" /><p class="eyebrow">{{ project.featured ? 'FEATURED WORK' : 'PROJECT' }}</p><h2>{{ project.title }}</h2><p class="muted">{{ project.description }}</p><div><span v-for="tech in project.technologies" :key="tech" class="chip">{{ tech }}</span></div><p class="inline-actions"><a v-if="project.github" :href="project.github" target="_blank" rel="noopener noreferrer">Code ↗</a><a v-if="project.demo" :href="project.demo" target="_blank" rel="noopener noreferrer">Demo ↗</a></p><div class="inline-actions"><button class="btn ghost" @click="edit(project)">Edit</button><button class="btn danger" @click="remove(project._id)">Delete</button></div></article></div>
+    <div class="cards"><article v-for="project in projects" :key="project._id" class="panel"><img v-if="safeUrl(project.image)" class="image-card" :src="safeUrl(project.image)" alt="Project cover" /><p class="eyebrow">{{ project.featured ? 'FEATURED WORK' : 'PROJECT' }}</p><h2>{{ project.title }}</h2><p class="muted">{{ project.description }}</p><div><span v-for="tech in project.technologies" :key="tech" class="chip">{{ tech }}</span></div><p class="inline-actions"><a v-if="safeUrl(project.github)" :href="safeUrl(project.github)" target="_blank" rel="noopener noreferrer">Code ↗</a><a v-if="safeUrl(project.demo)" :href="safeUrl(project.demo)" target="_blank" rel="noopener noreferrer">Demo ↗</a></p><div class="inline-actions"><button class="btn ghost" @click="edit(project)">Edit</button><button class="btn danger" @click="remove(project._id)">Delete</button></div></article></div>
     <section class="panel"><h2>Three layers. One experience.</h2><div class="cards"><div><h3>Frontend</h3><p class="muted">Responsive portfolio pages built with Vue and Vue Router.</p></div><div><h3>Backend</h3><p class="muted">Express APIs with authentication, permissions and security middleware.</p></div><div><h3>Deployment</h3><p class="muted">Vultr hosting with Nginx and GitHub Actions automation.</p></div></div></section>
   </div>
 </template>

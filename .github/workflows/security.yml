@@ -1,0 +1,31 @@
+name: Security checks
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: '23 9 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            server/package-lock.json
+      - run: npm ci
+      - run: npm ci --prefix server
+      - run: npm run build
+      - run: npm test --prefix server
+      - name: Audit frontend
+        if: always()
+        run: npm audit --audit-level=moderate
+      - name: Audit backend
+        if: always()
+        run: npm audit --prefix server --audit-level=moderate

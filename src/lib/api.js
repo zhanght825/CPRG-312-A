@@ -39,10 +39,10 @@ export async function api(path, options = {}) {
   }
   if (response.status === 401 && !path.startsWith('/auth/')) {
     if (!refreshPromise) {
-      refreshPromise = request('/auth/refresh', { method: 'POST' }).finally(() => { refreshPromise = null })
+      refreshPromise = api('/auth/refresh', { method: 'POST' }).then(() => true, () => false).finally(() => { refreshPromise = null })
     }
     const refreshed = await refreshPromise
-    if (refreshed.ok) response = await request(path, options)
+    if (refreshed) response = await request(path, options)
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}))

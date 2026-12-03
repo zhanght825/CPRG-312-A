@@ -7,15 +7,15 @@ const prod = process.env.NODE_ENV === 'production';
 const common = { httpOnly: true, secure: prod, sameSite: 'lax' };
 const accessPath = prod ? BASE + '/' : '/';
 const refreshPath = prod ? BASE + '/api/auth' : '/api/auth';
-function createAccessToken(user) {
-    return jwt.sign({ id: String(user._id), role: user.role }, process.env.JWT_SECRET,
+function createAccessToken(user, sessionId) {
+    return jwt.sign({ id: String(user._id), role: user.role, sid: sessionId }, process.env.JWT_SECRET,
         { expiresIn: process.env.JWT_EXPIRES_IN || '15m', algorithm: 'HS256' });
 }
 function hashToken(token) { return crypto.createHash('sha256').update(token).digest('hex'); }
-async function createRefreshToken(user) {
+async function createRefreshToken(user, sessionId) {
     const token = crypto.randomBytes(48).toString('hex');
     await RefreshToken.create({
-        user: user._id,
+        user: user._id, sessionId,
         tokenHash: hashToken(token),
         expiresAt: new Date(Date.now() + REFRESH_DAYS * 86400000)
     });

@@ -3,6 +3,7 @@
 require('dotenv').config();
 const mongoose = require('mongoose');
 const User = require('../src/models/User');
+const { emailLookup } = require('../src/utils/profileCrypto');
 const Portfolio = require('../src/models/Portfolio');
 const Skill = require('../src/models/Skill');
 const Project = require('../src/models/Project');
@@ -10,7 +11,7 @@ const email = process.argv[2]?.toLowerCase();
 if (!email) { console.error('Usage: node scripts/seed-portfolio.js user@example.com'); process.exit(1); }
 (async () => {
   await mongoose.connect(process.env.DB_CONNECTION, { dbName: process.env.DB_NAME || 'cprg312_portfolio' });
-  const user = await User.findOne({ email });
+  const user = await User.findOne({ emailLookup: emailLookup(email) });
   if (!user) throw new Error('Account not found; register first.');
   const owner = user._id;
   if (!await Portfolio.exists({ owner })) {

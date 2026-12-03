@@ -1,0 +1,102 @@
+Executed in authoring container (Node v22.16.0; project requires newer Node for full build).
+
+> server@1.0.0 test
+> node --test tests/*.test.js
+
+TAP version 13
+# Subtest: valid profile and normalization
+ok 1 - valid profile and normalization
+  ---
+  duration_ms: 4.02694
+  type: 'test'
+  ...
+# Subtest: name boundaries and invalid characters
+ok 2 - name boundaries and invalid characters
+  ---
+  duration_ms: 1.325124
+  type: 'test'
+  ...
+# Subtest: bio boundaries
+ok 3 - bio boundaries
+  ---
+  duration_ms: 0.199851
+  type: 'test'
+  ...
+# Subtest: reject XSS and SQL-like strings in bio
+ok 4 - reject XSS and SQL-like strings in bio
+  ---
+  duration_ms: 0.234292
+  type: 'test'
+  ...
+# Subtest: reject MongoDB operators and mass assignment
+ok 5 - reject MongoDB operators and mass assignment
+  ---
+  duration_ms: 0.144817
+  type: 'test'
+  ...
+# Subtest: email validation
+ok 6 - email validation
+  ---
+  duration_ms: 0.141293
+  type: 'test'
+  ...
+# Subtest: AES-GCM round trip and random IVs
+ok 7 - AES-GCM round trip and random IVs
+  ---
+  duration_ms: 1.656282
+  type: 'test'
+  ...
+# Subtest: AES-GCM rejects tampering and wrong context
+ok 8 - AES-GCM rejects tampering and wrong context
+  ---
+  duration_ms: 0.768366
+  type: 'test'
+  ...
+# Subtest: email lookup is normalized, deterministic and not plaintext
+ok 9 - email lookup is normalized, deterministic and not plaintext
+  ---
+  duration_ms: 0.710709
+  type: 'test'
+  ...
+# Subtest: public response never includes hash, password or encrypted fields
+ok 10 - public response never includes hash, password or encrypted fields
+  ---
+  duration_ms: 0.672022
+  type: 'test'
+  ...
+# Subtest: GET is safe
+ok 11 - GET is safe
+  ---
+  duration_ms: 1.006174
+  type: 'test'
+  ...
+# Subtest: POST without token returns 403
+ok 12 - POST without token returns 403
+  ---
+  duration_ms: 0.77119
+  type: 'test'
+  ...
+# Subtest: POST with wrong token returns 403
+ok 13 - POST with wrong token returns 403
+  ---
+  duration_ms: 0.228344
+  type: 'test'
+  ...
+# Subtest: POST with matching token succeeds
+ok 14 - POST with matching token succeeds
+  ---
+  duration_ms: 0.118278
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 74.824437
+Frontend npm audit: failed to contact registry (EAI_AGAIN).
+Backend npm audit: failed to contact registry (EAI_AGAIN).
+No live Atlas, OAuth, or browser testing performed.

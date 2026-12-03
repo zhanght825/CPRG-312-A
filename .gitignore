@@ -9,3 +9,7 @@ server/.env
 *.log
 server/certs/
 .DS_Store
+
+server.zip
+*.pem
+*.key

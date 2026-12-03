@@ -1,106 +1,83 @@
-# CPRG-312 Phase 2 · Portfolio Authentication & Authorization
+# CPRG-312 Phase 3 — Secure User Profile Dashboard
 
-A Vue 3 / Express / MongoDB Atlas portfolio with local and Google login, JWT access tokens, rotating refresh tokens, CSRF protection, protected routes and per-user portfolio ownership.
+This is an extension of the Phase 2 Vue / Express / MongoDB portfolio. It retains local authentication, Google OAuth, Argon2id, JWTs, RBAC, CSRF protection, portfolio CRUD and the existing Vultr/Nginx deployment. The new Dashboard edits the authenticated account's name, email and private bio. About remains the separate developer portfolio editor.
 
-## What stays from Phase 1
+## Install and run
 
-The original visual language, headings, navigation and `/profile`, `/skills`, `/projects`, `/health`, `/contact` paths remain. The original hard-coded skills/project content is in `server/scripts/seed-portfolio.js` so it can be imported for an existing registered user. Each user must initialize their own portfolio: no other user's data is visible through the API.
+Use Node 24 (at least 24.12), npm, and a MongoDB Atlas test database. Allow only the required IP addresses in Atlas. Use TLS for remote database connections. Clone the existing repository:
 
-## Requirements
-
-Node.js matching root `package.json` engines, npm, MongoDB Atlas database access, existing Nginx HTTPS site, Google Cloud OAuth Web client for SSO.
-
-## Install locally (Windows PowerShell or Ubuntu)
-
-At project root:
-
-```bash
-npm install
+```sh
+git clone https://github.com/zhanght825/CPRG-312-A.git
+cd CPRG-312-A
+npm ci
+npm ci --prefix server
 cd server
-npm install
 cp .env.example .env
 ```
 
-On Windows PowerShell use `Copy-Item .env.example .env` instead of `cp` if preferred.
+PowerShell: `Copy-Item .env.example .env`. Set DB_CONNECTION, DB_NAME (use a separate test DB initially), SESSION_SECRET and JWT_SECRET. Generate four independent random values for the two existing secrets and the two new keys (repeat the command separately for each):
 
-Edit `server/.env` with your own `DB_CONNECTION`, `SESSION_SECRET`, `JWT_SECRET`. Generate independent secrets with `openssl rand -hex 32`. Never commit secrets. For local testing set `NODE_ENV=development`, `PORT=3002`.
-
-Two terminals:
-
-```bash
-cd server
-npm run dev
+```sh
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 ```
 
-```bash
-npm run dev
-```
+Set `PROFILE_ENCRYPTION_KEY` and `EMAIL_LOOKUP_KEY` to separate 64-character hex values. Store securely and back them up outside Git; changing either key without migration breaks existing records. Do not reuse keys between environments. Keep NODE_ENV=development and PORT=3002 locally.
 
-Frontend: `http://localhost:5173/cprg-312/`. API: `http://127.0.0.1:3002/api/health`. Vite proxies `/api` to the API. For Google OAuth on the production domain use a deployed HTTPS callback and update `GOOGLE_CALLBACK_URL` + the **identical** Authorized redirect URI in Google Cloud.
+### Upgrade an existing Phase 2 database (required)
 
-## Existing Phase 1 content
+1. Back up the database and verify restoration. Back up existing code and environment configuration separately. Stop the old application so nothing writes during migration.
+2. From `server/`, with the new code, installed dependencies and correct `.env`, run `node scripts/migrate-phase3.js`. This preflights normalized emails, removes the old unique plaintext email index, replaces account emails and bios with ciphertext, builds a unique HMAC lookup index, removes redundant email copies from notes, and clears sessions and refresh tokens. Users must sign in again. The script can be rerun with the same keys after an interrupted migration; do not restart the application until it finishes successfully. A clean new database can also run this command.
+3. Confirm records contain emailEncrypted, bioEncrypted, emailLookup and no plaintext email/bio. Do not expose real data in screenshots. If migration fails, stop and investigate or restore the backup and old code; Phase 2 cannot read migrated records. Backups retain historical plaintext and must be protected and eventually retired under your retention policy.
 
-Create/login to an account, then once only:
+### Local run
 
-```bash
-cd server
-node scripts/seed-portfolio.js your-email@example.com
-```
+Terminal 1, in `server/`: `npm run dev`.
+Terminal 2, in project root: `npm run dev`.
+Open `http://localhost:5173/cprg-312/`. Local HTTP is for development only. Register a test user, sign in, select Dashboard, update the three fields, reload and sign out. For Google login, configure the client ID, secret and exact authorized callback URL. The existing production callback is `https://huitaoz.top/cprg-312/api/auth/google/callback`; use separate OAuth credentials/callback for local testing if needed.
 
-This imports the previous self-introduction, skill names, Phase 1 project description into that account only, and never overwrites existing entries. For other accounts, use their own personal content. The former Phase 1 example content for another team member must be imported by that person's own account, not shared via an admin view.
+### Deployment to Vultr
 
-To promote an existing user (local administrative action, do not expose as API):
+The original workflow deploys master to `/var/www/html/cprg-312/` and `/opt/cprg-312/server/`; the service is `cprg312-api.service`. Do not push to master until a staging test passes and the migration is prepared. On Vultr, use the existing service account/permissions and Node installation. Stop the service, back up the DB, stage the new server code without overwriting `.env`, install dependencies and add both independent keys to `/opt/cprg-312/server/.env`. From that directory run the migration using the same account and Node executable as the service (`PATH=/opt/node24/bin:$PATH node scripts/migrate-phase3.js` if applicable). After success deploy matching frontend/backend and restart the service. Keep Nginx HTTPS and forwarding `X-Forwarded-Proto $scheme` as in `deploy/nginx-location.conf`; only loopback is trusted. Production API requests without HTTPS are rejected. Check service status, HTTPS and the Dashboard; CI may block deployment if an audit fails. Keep `.env` out of Git and logs.
 
-```bash
-node scripts/make-admin.js your-email@example.com
-```
+Troubleshooting: invalid keys must be exactly 64 hex characters; never regenerate keys after encrypting data. Connection failure: verify Atlas network rules, URI, DB name, permissions and DNS. HTTP 400 on production: check Nginx forwarded protocol. 403: obtain a fresh CSRF token in the same session. 401: sign in again. 409: the email or username is already in use. Build failures: confirm Node version and lockfiles. Migration errors: do not deploy until resolved.
 
-## Authentication
+## Input validation and sanitization
 
-- Local registration with Argon2id password hashing.
-- Google OAuth 2.0 using Passport (only enabled when all Google environment fields are provided).
-- HTTP-only `accessToken` cookie (JWT, 15 minutes), HTTP-only `refreshToken` cookie (random token, 7 days, SHA-256 hash stored in MongoDB). Rotation on refresh and revocation on logout.
-- MongoDB-backed Session for Google state and CSRF. Session ID regenerated on sign-in.
-- CSRF token required in `x-csrf-token` for every unsafe `/api` request; obtained with `GET /api/auth/csrf` (session bound).
-- IP rate limit and temporary account lock after failed local logins.
-- Current DB role checked by `ensureAdmin` (not blindly trusting token role).
+`server/src/utils/profileValidation.js` uses strict type checks, exact field allowlisting, trimming, Unicode NFC normalization, bounded lengths and regular expressions. No new validation package is required. The name must have at least three letters and at most 50 UTF-16 code units; spaces between words are allowed, digits and markup rejected. Email accepts common ASCII mailbox formats, checks length, domain labels and consecutive dots, and is normalized to lowercase. It validates format, not ownership. Bio allows up to 500 UTF-16 code units, letters, numbers, whitespace (space/newline) and basic punctuation `. , ! ? -`; markup, ampersands, quotes, and other special characters are rejected. Empty bio is allowed. Invalid values return HTTP 400 rather than being silently modified. Arrays, objects, MongoDB operators and extra fields (role, owner, id) are rejected. A fixed `$set` and authenticated user ID prevent query injection and mass assignment. SQL is not used; the relevant database threat is NoSQL injection. Validation is not a substitute for safe query construction.
 
-## Permissions
+## Output encoding
 
-`GET /api/profile` and `GET /api/dashboard` require authentication. `GET /api/admin` requires `admin`. All `/api/portfolio/*` and `/api/contact/*` require login. Portfolio, Skills, Projects and private notes filter by `owner: req.user._id` for reads and modifications. Users cannot supply `owner`. Admin also cannot view others' portfolios through these routes.
+Vue text interpolation (`{{ user.name }}`), `v-model` and text bindings render data as text, not markup. For example a literal `<script>alert(1)</script>` would appear as text when interpolated, not execute. The account validator also rejects it. Do not use `v-html`, `innerHTML` or concatenate HTML. Vue attribute escaping alone does not validate URL schemes; `safeUrl` restricts existing portfolio links to HTTP(S). JSON responses use Express serialization and no-store caching; only selected public account fields are returned. Do not pre-encode data before encryption/storage, which would cause double encoding.
 
-## API summary
+## Encryption and authentication
 
-- `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/google`, `GET /api/auth/google/callback`
-- `GET /api/auth/csrf`, `POST /api/auth/refresh`, `POST /api/auth/logout`
-- `GET /api/profile`, `GET /api/dashboard`, `GET /api/admin`
-- `GET, PUT /api/portfolio/profile`
-- `GET, POST /api/portfolio/skills`, `PUT, DELETE /api/portfolio/skills/:id`
-- `GET, POST /api/portfolio/projects`, `PUT, DELETE /api/portfolio/projects/:id`
-- `GET, POST /api/contact/messages` (private notes, not a public contact form)
-- `GET /api/health`
+`profileCrypto.js` uses Node crypto AES-256-GCM with a 32-byte key, fresh 12-byte random IV per encryption, 16-byte authentication tag and field-specific additional authenticated data. Storage format: `v1:iv:tag:ciphertext` (hex). Tampering or using the wrong field/key fails authentication. HMAC-SHA-256 with a separate key produces a deterministic lookup for normalized email. The unique index supports login and duplicate detection without plaintext emails. HMAC reveals equality and is not encryption; protecting both keys matters. Emails and private dashboard bios are encrypted at rest; the separate Phase 2 portfolio biography is non-sensitive portfolio content and is not part of this encryption feature. Passwords remain Argon2id hashes, not reversible encryption. HTTPS protects client-to-Nginx transit, and Atlas TLS protects remote database transport. Nginx forwards to Express over loopback HTTP. The API decrypts only the current user's account response. Names are stored as text. No full-database encryption claim is made.
 
-## Production deployment (Vultr)
+The update route uses authenticated user ID, not a client-supplied ID. Login regenerates the session; access JWTs and rotating refresh tokens are bound to the server-side session. Logout removes refresh tokens for that session, destroys it and clears cookies. Old JWTs cannot authenticate without the original active session. Cookies are HttpOnly, SameSite=Lax and Secure in production; mutating API calls require a matching CSRF token. JWT access lifetime defaults to 15 minutes and session lifetime to seven days; refresh also requires the live session. Google accounts are identified by Google ID; there is no implicit linking to existing local accounts. Editing email changes the local login identifier. This classroom implementation does not verify ownership of a new email or implement reauthentication for email changes; add both before public production use. A compromised session could otherwise change the login identifier, and an unverified email can prevent legitimate enrollment.
 
-1. Back up `/var/www/html/cprg-312` and the current API systemd service configuration. **Do not overwrite the working Phase 1 service before testing**.
-2. Copy `server/` to `/opt/cprg-312-phase2/server/`; create its `.env`; run `npm install` inside that directory.
-3. Set `NODE_ENV=production`, `APP_BASE_PATH=/cprg-312`, `PORT=3002`, Atlas secrets and `GOOGLE_CALLBACK_URL=https://huitaoz.top/cprg-312/api/auth/google/callback`.
-4. Confirm `node` executable location with `which node`; adjust `deploy/cprg312-phase2.service` `ExecStart` if needed. Use systemd service, or start directly for smoke testing.
-5. Merge `deploy/nginx-location.conf` carefully into your existing HTTPS server block; pay attention to prior `location` clauses that may take precedence. Run `sudo nginx -t` then reload.
-6. Build Vue with `npm run build`, back up old public directory, then copy `dist/` contents to `/var/www/html/cprg-312/`.
-7. Confirm HTTPS cookies are `Secure`, `HttpOnly`, `SameSite=Lax`, and session-cookie and refresh-cookie paths match `/cprg-312/`.
-8. Test registration, local login, Google login, unauthorized/forbidden, refresh, logout and attempts to access another user's document IDs.
+## Dependency management
 
-**Important:** `GOOGLE_CLIENT_SECRET`, DB password, JWT secret and Session secret are NEVER included. `server/.env` and the original ZIP's `server/certs/localhost-key.pem` have been excluded from this delivery. Rotate exposed secrets if they were committed or shared earlier.
+Both package.json and package-lock.json are version-controlled. `npm ci` installs locked versions. Run `npm audit` at root and `npm audit --prefix server`. Review advisories and release notes, update with `npm update` or targeted installs, regenerate the appropriate lockfile and rerun tests/build/audits. Avoid `npm audit fix --force` without reviewing breaking changes. `.github/workflows/security.yml` runs installation, build, tests and both audits on push, PR and weekly. `.github/dependabot.yml` opens weekly update PRs for both npm projects and Actions; review and merge after checks (not automatic merging). The master deployment workflow also checks tests and audits before SSH deployment. Enable required checks and Dependabot security updates in repository settings if permitted. Automation finds known vulnerabilities sooner but cannot prove absence of vulnerabilities; updates may break compatibility or introduce supply-chain risk.
 
-## Phase 2 reflection and demonstration
+## Tests and reflection checkpoints
 
-Review the original assignment sections A–G. Record a short demonstration of registration, local login, Google SSO, ordinary vs admin access, private profile editing, refresh and logout. Explain how you tested CSRF (403 without the token), JWT expiry, role restrictions and cross-user ID protection. Document actual observed results rather than assuming the features work on your server.
+Run `npm test --prefix server` (Node test runner). See `docs/phase3/TESTING.md` for live API, XSS, NoSQL injection, ownership, session and storage checks. Actual unit-test results are in `docs/phase3/LOCAL-TEST-RESULTS.txt`. The authoring environment could not reach npm registry; build, dependency audits, Atlas migration, OAuth and end-to-end tests still require execution in your environment. Do not claim these passed until verified.
 
-## Limitations
+## Lessons learned (reflection draft — verify against your own implementation experience)
 
-- Password reset via verified email is not configured; it needs a real email provider and token-expiry flow. This is a remaining assignment consideration, not a working feature.
-- The Vue health view remains close to the Phase 1 implementation.
-- Contact page now stores private notes; a public contact form requires a separate public-facing design with recipient and spam controls.
-- Existing MongoDB documents without an `owner` field need deliberate migration; do not automatically assign them to the first account.
-- This is a course project. A production security review and integration test on your real infrastructure are still required.
+- Input validation is necessary for rejecting unexpected object types, XSS strings and query operators. Output encoding is a separate defense because stored legacy values may still contain markup.
+- A random IV makes identical emails produce different ciphertext, so direct ciphertext equality cannot implement login. A separate keyed HMAC index solves lookup while preserving encrypted storage. Migration and key backup are essential.
+- Outdated libraries can expose known vulnerabilities. CI and Dependabot reduce manual work, but review release notes and test before merging.
+- The most complex areas are session revocation and encrypted email migration. Unit tests can verify cryptography and validation; integration tests with a disposable MongoDB database and browser automation (for example Playwright), OWASP ZAP against an authorized test instance, and regression tests for SSO can extend coverage.
+
+## References and attribution
+
+- Node.js Crypto documentation: https://nodejs.org/api/crypto.html
+- Vue security guidance: https://vuejs.org/guide/best-practices/security.html
+- OWASP Input Validation: https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html
+- OWASP XSS Prevention: https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html
+- OWASP NoSQL Security: https://cheatsheetseries.owasp.org/cheatsheets/NoSQL_Security_Cheat_Sheet.html
+- npm audit: https://docs.npmjs.com/cli/commands/npm-audit
+- Dependabot: https://docs.github.com/en/code-security/dependabot
+- Phase 2 source: existing group project, commit ae9ff1673537ec526da13fb71d80314d61e756df.
+- Phase 3 draft implementation and documentation prepared with ChatGPT assistance; review, test, and disclose use according to course rules. Add any additional sources you actually used. Previous Phase 2 documentation is retained in README-PHASE2.md for historical reference.
