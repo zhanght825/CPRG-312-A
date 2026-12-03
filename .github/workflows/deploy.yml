@@ -1,8 +1,9 @@
 name: Deploy Vue and Express to Vultr
 
 on:
-  schedule:
-    - cron: '0 8 * * 1'
+  push:
+    branches:
+      - master
 
   workflow_dispatch:
 

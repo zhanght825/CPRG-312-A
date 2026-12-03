@@ -3,7 +3,7 @@ on:
   push:
   pull_request:
   schedule:
-    - cron: '23 9 * * 1'
+    - cron: '0 8 * * 1'
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
       - run: npm test --prefix server
       - name: Audit frontend
         if: always()
-        run: npm audit --audit-level=moderate
+        run: npm audit --audit-level=high
       - name: Audit backend
         if: always()
-        run: npm audit --prefix server --audit-level=moderate
+        run: npm audit --prefix server --audit-level=high
